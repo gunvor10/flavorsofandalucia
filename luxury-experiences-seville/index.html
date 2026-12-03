@@ -39,6 +39,45 @@
   a:hover { color:#211E1A; }
   ::selection { background:#1AC5B6; color:#fff; }
 </style>
+<script>
+/* Symmetric rows: every card / photo / text-box grid fills its rows evenly (e.g. 4 = 4 or 2+2, 6 = 3+3, never 3+1). */
+(function(){
+  var busy=false;
+  function visible(k){var cs=getComputedStyle(k);return cs.display!=="none"&&cs.position!=="absolute"&&cs.position!=="fixed";}
+  function spans(k){var c=getComputedStyle(k).gridColumnEnd;return c==="-1"||/span\s+\d{2}/.test(c);}
+  function balance(){
+    if(busy)return;busy=true;
+    var grids=document.querySelectorAll('[style*="auto-fit"],[style*="auto-fill"],[data-sym-cols]');
+    for(var i=0;i<grids.length;i++){
+      var g=grids[i];
+      if(!g.dataset.symCols){var m=(g.getAttribute("style")||"").match(/grid-template-columns:\s*([^;]+)/);if(!m)continue;g.dataset.symCols=m[1];}
+      [].forEach.call(g.children,function(k){if(k.dataset.symFeat){k.style.gridColumn="";var im=k.querySelector("img");if(im)im.style.aspectRatio=k.dataset.symFeat==="1"?"":k.dataset.symFeat;delete k.dataset.symFeat;}});
+      var all=[].filter.call(g.children,visible);
+      var mosaic=all.some(function(k){var s=getComputedStyle(k);return /span/.test(s.gridColumnStart+s.gridColumnEnd+s.gridRowStart+s.gridRowEnd);});
+      var kids=all.filter(function(k){return !spans(k);});
+      var n=kids.length;
+      g.style.gridTemplateColumns=g.dataset.symCols;
+      if(n<2)continue;
+      var c=getComputedStyle(g).gridTemplateColumns.split(" ").filter(Boolean).length;
+      if(mosaic){
+        var cells=0;all.forEach(function(k){var s=getComputedStyle(k);var cs=(/span (\d+)/.exec(s.gridColumnStart+" "+s.gridColumnEnd)||[0,1])[1]*1,rs=(/span (\d+)/.exec(s.gridRowStart+" "+s.gridRowEnd)||[0,1])[1]*1;cells+=cs*rs;});
+        for(var t=c;t>=1;t--){g.style.gridTemplateColumns="repeat("+t+",minmax(0,1fr))";var rows=getComputedStyle(g).gridTemplateRows.split(" ").filter(Boolean).length;if(rows*t===cells)break;}
+        continue;
+      }
+      if(c>n)c=n;
+      var b=c;while(b>1&&n%b)b--;
+      if(b===1&&c>=3&&kids[0].querySelector("img")){for(var t2=c;t2>=2;t2--){if((n-1)%t2===0){var f=kids[0],im=f.querySelector("img");f.dataset.symFeat=(im&&im.style.aspectRatio)||"1";f.style.gridColumn="1 / -1";if(im)im.style.aspectRatio="21/9";b=t2;break;}}}
+      if(b===1&&c>=3)g.dataset.symWarn=n+"/"+c;else delete g.dataset.symWarn;
+      g.style.gridTemplateColumns="repeat("+b+",minmax(0,1fr))";
+    }
+    busy=false;
+  }
+  var raf=0;function soon(){cancelAnimationFrame(raf);raf=requestAnimationFrame(balance);}
+  window.__symRows=1;window.addEventListener("load",soon);window.addEventListener("resize",soon);
+  function start(){soon();new MutationObserver(soon).observe(document.documentElement,{childList:true,subtree:true});setTimeout(soon,300);setTimeout(soon,1500);}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+})();
+</script>
 </helmet>
 
 <div style="max-width:100%;overflow-x:hidden">
@@ -272,16 +311,20 @@
           <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">Secure, extensive, first-hand knowledge of the region.</p>
         </div>
         <div style="background:#F1EBE0;padding:32px 30px 36px">
-          <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Costumer service</h3>
-          <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">The highest level of Customer service to to meet your needs</p>
+          <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Customer service</h3>
+          <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">The highest level of customer service to meet your needs</p>
         </div>
         <div style="background:#F1EBE0;padding:32px 30px 36px">
           <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Trusted Partners</h3>
           <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">Long Term relationships with trusted partners and suppliers.</p>
         </div>
         <div style="background:#F1EBE0;padding:32px 30px 36px">
-          <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Complete Flexebility</h3>
+          <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Complete flexibility</h3>
           <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">Complete flexibility to design tailor-made experiences and program for small and VIP groups.</p>
+        </div>
+        <div style="background:#F1EBE0;padding:32px 30px 36px">
+          <h3 style="font-family:'Prata',serif;font-weight:400;font-size:24px;margin:0 0 12px">Licensed travel agency</h3>
+          <p style="margin:0;font-size:15px;line-height:1.75;color:#4A4438;font-weight:400">A licensed travel agency in Seville (REAV), with the travel guarantee on every trip.</p>
         </div>
       </div>
     </div>
