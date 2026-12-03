@@ -59,7 +59,18 @@ AGENCY = {
         "email": "hello@flavorsofandalucia.com",
         "availableLanguage": ["en", "no", "sv", "da"],
     },
+    # Same hours as the Google Business Profile (confirmed by Gunvor 2026-12-03)
+    "openingHoursSpecification": [
+        {"@type": "OpeningHoursSpecification",
+         "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+         "opens": "09:00", "closes": "19:00"},
+        {"@type": "OpeningHoursSpecification", "dayOfWeek": "Saturday", "opens": "09:00", "closes": "14:00"},
+    ],
 }
+SAME_AS = [
+    "https://g.page/r/CUvgVFzC4kscEAE",                 # Google Business Profile
+    "https://www.instagram.com/flavorsofandalucia/",
+]
 
 # Head tags that belong in the real <head>.
 HEAD_TAG_RE = re.compile(
@@ -161,6 +172,13 @@ def enrich(ld, path, fx):
     if t == "TravelAgency" and path == "/":
         ld["@id"] = AGENCY_ID
         ld.update(AGENCY)
+        # Google Business Profile + social profiles (SEO audit SG Consultores, 2026-12-03)
+        same = ld.get("sameAs") or []
+        same = [same] if isinstance(same, str) else same
+        for u in SAME_AS:
+            if u not in same:
+                same.append(u)
+        ld["sameAs"] = same
         if "Andalucía" not in ld.get("areaServed", []):
             ld.setdefault("areaServed", []).insert(0, "Andalucía")
         for o in ld.get("makesOffer", []):
@@ -250,6 +268,15 @@ def process(root, only_report=False):
 if __name__ == "__main__":
     root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
     r = process(root, only_report="--dry-run" in sys.argv)
+    # The site is in English: every page declares it (<html lang="en">), added 2026-12-03 after the SEO audit.
+    r["lang_added"] = []
+    if "--dry-run" not in sys.argv:
+        for fpath, path in pages(root):
+            src = open(fpath, encoding="utf-8").read()
+            new = re.sub(r"<html(?![^>]*\blang=)([^>]*)>", r'<html lang="en"\1>', src, count=1)
+            if new != src:
+                open(fpath, "w", encoding="utf-8").write(new)
+                r["lang_added"].append(path)
     for k, v in r.items():
         print(f"\n== {k} ({len(v)})")
         for line in v:

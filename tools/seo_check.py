@@ -35,6 +35,15 @@ for d, dirs, files in os.walk(root):
     rel = rel if rel == "/" else rel + "/"
     src = open(os.path.join(d, "index.html"), encoding="utf-8").read()
     head = src[: src.find("</head>")] if "</head>" in src else ""
+    if 'http-equiv="refresh"' in head:
+        # redirect stub (e.g. /food-destinations/ → /private-tours-andalucia/): noindex, not a real page;
+        # .htaccess does the real 301. Only check it is noindex and stays out of the sitemap.
+        count -= 1
+        if 'name="robots" content="noindex' not in head:
+            errors.append(f"{rel}: redirect page without noindex")
+        if sitemap is not None and f"https://flavorsofandalucia.com{rel}</loc>" in sitemap:
+            errors.append(f"{rel}: redirect page listed in sitemap.xml")
+        continue
     if "seo-fix: static head tags" not in head:
         errors.append(f"{rel}: not processed by tools/seo_fix.py")
     if not re.search(r"<title>[^<{]+</title>", head):

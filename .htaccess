@@ -17,12 +17,15 @@ RewriteRule ^tour/private-horse-carriage-and-tapas-tour/?$ https://flavorsofanda
 RewriteRule ^luxury-apartments-seville/?$ https://flavorsofandalucia.com/luxury-experiences-seville/ [R=301,L]
 RewriteRule ^tour/seville-your-first-day-sightseeing/?$ https://flavorsofandalucia.com/tour/seville-sightseeing-ham-cheese-wine-tasting/ [R=301,L]
 
-# 4. Day-trip cards on food-destinations/ with no own page → our blog posts, which have the Naturanda affiliate button
-#    and a big "private tour? contact us" box (2026-11-18).
-#    302 = temporary, so these addresses can become our own "Private tours in …" pages later.
-RewriteRule ^tour/private-day-trip-to-granada-alhambra-from-seville/?$ https://flavorsofandalucia.com/2023/12/18/8-things-you-must-see-in-granada/ [R=302,L]
-RewriteRule ^tour/private-day-trip-to-cordoba-from-seville/?$ https://flavorsofandalucia.com/2024/03/12/day-trip-to-cordoba-from-seville/ [R=302,L]
-RewriteRule ^tour/private-day-trip-to-ronda-from-seville/?$ https://flavorsofandalucia.com/2024/07/09/day-trip-to-ronda-and-the-white-villages-from-seville/ [R=302,L]
+# 4. Old day-trip addresses → the new "Private tours in …" destination pages (permanent since 2026-12-03;
+#    before that they pointed temporarily to the blog posts).
+RewriteRule ^tour/private-day-trip-to-granada-alhambra-from-seville/?$ https://flavorsofandalucia.com/private-tours-granada-alhambra/ [R=301,L]
+RewriteRule ^tour/private-day-trip-to-cordoba-from-seville/?$ https://flavorsofandalucia.com/private-tours-cordoba/ [R=301,L]
+RewriteRule ^tour/private-day-trip-to-ronda-from-seville/?$ https://flavorsofandalucia.com/private-tours-ronda-malaga/ [R=301,L]
+
+# 5. Private tours page moved (2026-12-03): /food-destinations/ → /private-tours-andalucia/
+#    (the export also has a food-destinations/index.html redirect page as a fallback).
+RewriteRule ^food-destinations/?$ https://flavorsofandalucia.com/private-tours-andalucia/ [R=301,L]
 
 # Missing pages: plain "404 Not found" (Google then drops old WordPress addresses).
 ErrorDocument 404 default
