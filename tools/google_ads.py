@@ -10,7 +10,8 @@ tools/analytics_consent.py (it builds on its Google tag and cookie banner):
   3. Cookie banner: asks for statistics + ad-measurement cookies. "Accept" now grants
      analytics_storage, ad_storage and ad_user_data (not ad_personalization: no
      remarketing). Visitors who accepted the old statistics-only banner ('yes') are
-     asked again; new accept is stored as 'all'.
+     asked again; new accept is stored as 'all'. The banner appears once the web fonts are
+     loaded (max. 3 s), so it does not jump when they arrive.
 
 Safe to run twice (every step checks whether it was already done).
 
@@ -40,6 +41,11 @@ CONSENT = [
      "Do you accept statistics and ad-measurement cookies?"),
     ('data-v="yes"', 'data-v="all"'),
     ("if(!v)b.hidden=false;", "if(!v||v==='yes')b.hidden=false;"),
+    # Show the banner only once the fonts are in (max. 3 s): shown earlier, its text re-wrapped when
+    # Heebo arrived and the banner jumped (layout shift / CLS). Consent itself is unchanged.
+    ("if(!v||v==='yes')b.hidden=false;",
+     "if(!v||v==='yes'){var sh=function(){if(sh.d)return;sh.d=1;requestAnimationFrame(function(){b.hidden=false;});};"
+     "if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sh);else sh();setTimeout(sh,3000);}"),
     ("if(x==='yes')gtag('consent','update',{analytics_storage:'granted'});",
      "if(x==='all')gtag('consent','update',{analytics_storage:'granted',ad_storage:'granted',ad_user_data:'granted'});"),
     ("gtag('consent','update',{analytics_storage:'denied'});",

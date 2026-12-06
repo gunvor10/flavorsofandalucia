@@ -21,6 +21,10 @@ const root = path.resolve(process.argv[2] || path.join(here, "..", ".."));
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const START = "<!-- prerender:start (tools/prerender) -->";
 const END = "<!-- prerender:end -->";
+const FONTS_START = "<!-- fonts:start (tools/prerender, tools/fonts.css) -->";
+const FONTS_END = "<!-- fonts:end -->";
+const CSS_START = "<!-- page-css:start (tools/prerender, copy of the Design template CSS) -->";
+const CSS_END = "<!-- page-css:end -->";
 const WIDTHS = { m: 390, d: 1280 };
 const fontsFile = path.join(here, "..", "fonts.css");
 const FONTS_CSS = fs.existsSync(fontsFile) ? fs.readFileSync(fontsFile, "utf8").trim() : "";
@@ -104,6 +108,15 @@ for (const file of pages(root)) {
     // phone copy: background photos (hero slider) use the 960 px WebP if optimize_images.py made one
     snaps.m = snaps.m.replace(/url\((&quot;|["']?)((?:\.\.\/)*uploads\/)([^"'&)]+?)\.webp\1\)/g, (all, q, pre, name) =>
       fs.existsSync(path.join(root, "uploads", decodeURIComponent(name) + "-960.webp")) ? `url(${q}${pre}${name}-960.webp${q})` : all);
+    // Photos below the first screen in the copies: their address goes in data-src/data-srcset and a
+    // small script loads them when they come near the screen. With only loading="lazy" a phone still
+    // started ~6 card photos (~700 KB) before the first paint, which Google's LCP estimate counts.
+    // The live page (and the template in the HTML) keeps the normal <img src>.
+    const deferImgs = (h) => h.replace(/<img\b[^>]*\bloading="lazy"[^>]*>/g, (tag) =>
+      tag.replace(/\ssrc="([^"]+)"/, ' src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="$1"')
+        .replace(/\ssrcset="/, " data-srcset=\""));
+    snaps.m = deferImgs(snaps.m);
+    snaps.d = deferImgs(snaps.d);
     const block = [
       START,
       "<style>x-dc{display:none!important}html,body{margin:0}#dc-pre-m>.sc-host,#dc-pre-d>.sc-host{min-height:100%}" +
@@ -112,7 +125,12 @@ for (const file of pages(root)) {
       `<div id="dc-pre-d">${snaps.d}</div>`,
       "<script>(function(){var o=new MutationObserver(function(){var r=document.getElementById('dc-root');" +
         "if(r&&r.firstElementChild){['dc-pre-m','dc-pre-d'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});o.disconnect();}});" +
-        "o.observe(document.documentElement,{childList:true,subtree:true});})();</script>",
+        "o.observe(document.documentElement,{childList:true,subtree:true});" +
+        "function show(i){if(i.dataset.srcset)i.srcset=i.dataset.srcset;i.src=i.dataset.src;i.removeAttribute('data-src');}" +
+        "var im=[].slice.call(document.querySelectorAll('#dc-pre-m img[data-src],#dc-pre-d img[data-src]'));" +
+        "if(!('IntersectionObserver' in window)){im.forEach(show);return;}" +
+        "var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);show(e.target);}});},{rootMargin:'200px 0px'});" +
+        "im.forEach(function(i){io.observe(i);});})();</script>",
       END,
     ].join("\n");
     let out = src.replace("<x-dc>", block + "\n<x-dc>");
@@ -122,13 +140,36 @@ for (const file of pages(root)) {
       "<script>document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){setTimeout(function(){" +
       "var s=document.createElement('script');s.src='$1';document.head.appendChild(s);},0);});});</script>");
     // Fonts: Prata + Heebo served from our own /fonts/ (tools/fonts.css), the two main files preloaded.
-    // Prata (headings) uses font-display:block so the first copy already shows the real heading font —
-    // otherwise Google counts the heading again when the live page redraws it in the bigger real font.
+    // They go at the TOP of <head> (between FONTS_START/FONTS_END): Design puts its font link inside the
+    // page body, 150 KB down after the pre-drawn copy, so the browser found the fonts late, drew the
+    // heading in the fallback font first and Google then counted the live page's heading (in the real,
+    // larger font) as a new, later LCP. Google's own font link and preconnects are removed.
     if (FONTS_CSS) {
-      out = out.replace(/<link href="https:\/\/fonts\.googleapis\.com\/css2\?family=Prata(?:&amp;|&)family=Heebo[^"]*" rel="stylesheet">/,
+      out = out.replace(/<link href="https:\/\/fonts\.googleapis\.com\/css2\?[^"]*" rel="stylesheet">\n?/g, "")
+        .replace(/<link rel="preconnect" href="https:\/\/fonts\.g(?:oogleapis|static)\.com"[^>]*>\n?/g, "");
+      // older runs put the fonts in the body: take them out
+      out = out.replace(/<link rel="preload" as="font" type="font\/woff2" href="\/fonts\/[^"]+" crossorigin>(?=<link rel="preload" as="font"|<style>@font-face)/g, "")
+        .replace(/<style>@font-face[\s\S]*?<\/style>/g, (m, i) => (i < out.indexOf("</head>") ? m : ""));
+      const a = out.indexOf(FONTS_START), b = out.indexOf(FONTS_END);
+      if (a >= 0 && b > a) out = out.slice(0, a) + out.slice(b + FONTS_END.length + 1);
+      const fontsBlock = [FONTS_START,
         '<link rel="preload" as="font" type="font/woff2" href="/fonts/prata-latin.woff2" crossorigin>' +
         '<link rel="preload" as="font" type="font/woff2" href="/fonts/heebo-latin.woff2" crossorigin>' +
-        `<style>${FONTS_CSS}</style>`);
+        // arrows (→) live in Heebo's "symbols" file; found only late, it moved the first screen at ~3 s
+        '<link rel="preload" as="font" type="font/woff2" href="/fonts/heebo-symbols.woff2" crossorigin>' +
+        `<style>${FONTS_CSS}</style>`, FONTS_END].join("\n");
+      out = out.replace(/(<head>\n?(?:<meta charset="[^"]*">\n?)?)/, `$1${fontsBlock}\n`);
+    }
+    // The page's own CSS (body font Heebo, colours, grids) sits in the Design template AFTER the copy,
+    // ~150 KB down: a slow phone drew the copy without it (text in Times) and re-laid it out at ~3 s
+    // (layout shift). A duplicate of those <style> blocks goes into <head>, so the copy is right at once.
+    {
+      const a = out.indexOf(CSS_START), b = out.indexOf(CSS_END);
+      if (a >= 0 && b > a) out = out.slice(0, a) + out.slice(b + CSS_END.length + 1);
+      const x = out.slice(out.indexOf("<x-dc>"), out.indexOf("</x-dc>"));
+      const helmet = x.includes("</helmet>") ? x.slice(0, x.indexOf("</helmet>")) : "";
+      const css = (helmet.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).filter((t) => !t.includes("{{"));
+      if (css.length) out = out.replace("</head>", `${CSS_START}\n${css.join("\n")}\n${CSS_END}\n</head>`);
     }
     fs.writeFileSync(file, out);
     done++;
