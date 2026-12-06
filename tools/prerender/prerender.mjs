@@ -22,6 +22,8 @@ const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Conte
 const START = "<!-- prerender:start (tools/prerender) -->";
 const END = "<!-- prerender:end -->";
 const WIDTHS = { m: 390, d: 1280 };
+const fontsFile = path.join(here, "..", "fonts.css");
+const FONTS_CSS = fs.existsSync(fontsFile) ? fs.readFileSync(fontsFile, "utf8").trim() : "";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
@@ -114,11 +116,20 @@ for (const file of pages(root)) {
       END,
     ].join("\n");
     let out = src.replace("<x-dc>", block + "\n<x-dc>");
-    // support.js: load in parallel, run after the HTML is read (the copy is already on screen)
-    out = out.replace(/<script src="((?:\.\.\/)*support\.js)">/, '<script defer src="$1">');
-    // Google Fonts: don't block the first paint (text shows in a fallback font, then swaps)
-    out = out.replace(/<link href="(https:\/\/fonts\.googleapis\.com\/css2\?[^"]+)" rel="stylesheet">/,
-      '<link rel="preload" as="style" href="$1" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet" href="$1"></noscript>');
+    // support.js (draws the live page): start it only after the copy has been painted, so the first
+    // view never waits for React and Google measures the copy as the page's main content.
+    out = out.replace(/<script src="((?:\.\.\/)*support\.js)"><\/script>/,
+      "<script>document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){setTimeout(function(){" +
+      "var s=document.createElement('script');s.src='$1';document.head.appendChild(s);},0);});});</script>");
+    // Fonts: Prata + Heebo served from our own /fonts/ (tools/fonts.css), the two main files preloaded.
+    // Prata (headings) uses font-display:block so the first copy already shows the real heading font —
+    // otherwise Google counts the heading again when the live page redraws it in the bigger real font.
+    if (FONTS_CSS) {
+      out = out.replace(/<link href="https:\/\/fonts\.googleapis\.com\/css2\?family=Prata(?:&amp;|&)family=Heebo[^"]*" rel="stylesheet">/,
+        '<link rel="preload" as="font" type="font/woff2" href="/fonts/prata-latin.woff2" crossorigin>' +
+        '<link rel="preload" as="font" type="font/woff2" href="/fonts/heebo-latin.woff2" crossorigin>' +
+        `<style>${FONTS_CSS}</style>`);
+    }
     fs.writeFileSync(file, out);
     done++;
   } catch (e) {
