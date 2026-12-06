@@ -13,7 +13,10 @@ all pages, so the rules below are enforced by two scripts in `tools/` that run o
    `python3 tools/ga_events.py` (GA4 events: contact_click, form_start, enquiry_submit, generate_lead,
    whatsapp_click, tour_click, affiliate_click; affiliate domains listed in the script). All are safe to rerun.
    LAST: `python3 tools/optimize_images.py` (WebP copies of heavy photos, max 1600 px; points the
-   pages' relative image links at them; originals stay for og:image/schema).
+   pages' relative image links at them, adds 480/960 px srcset; originals stay for og:image/schema).
+   Then `node tools/prerender/prerender.mjs` (once: `cd tools/prerender && npm install`; needs Google
+   Chrome): pre-draws each page into its HTML so it shows instantly, self-hosted fonts (tools/fonts.css),
+   support.js starts after the first paint. Safe to rerun (replaces its own block).
 4. `python3 tools/seo_check.py` — must say "passed" before pushing.
 5. Commit and push → Plesk deploys automatically (GitHub webhook). The same check also runs on GitHub on every push.
 
