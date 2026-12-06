@@ -12,6 +12,8 @@ all pages, so the rules below are enforced by two scripts in `tools/` that run o
    sent enquiry form; banner asks for statistics + ad-measurement cookies), then
    `python3 tools/ga_events.py` (GA4 events: contact_click, form_start, enquiry_submit, generate_lead,
    whatsapp_click, tour_click, affiliate_click; affiliate domains listed in the script). All are safe to rerun.
+   LAST: `python3 tools/optimize_images.py` (WebP copies of heavy photos, max 1600 px; points the
+   pages' relative image links at them; originals stay for og:image/schema).
 4. `python3 tools/seo_check.py` — must say "passed" before pushing.
 5. Commit and push → Plesk deploys automatically (GitHub webhook). The same check also runs on GitHub on every push.
 
