@@ -17,6 +17,13 @@ all pages, so the rules below are enforced by two scripts in `tools/` that run o
    Then `node tools/prerender/prerender.mjs` (once: `cd tools/prerender && npm install`; needs Google
    Chrome): pre-draws each page into its HTML so it shows instantly, self-hosted fonts (tools/fonts.css),
    support.js starts after the first paint. Safe to rerun (replaces its own block).
+   Since 2026-12-07 it also puts the font preloads + @font-face (Prata, Heebo, Heebo symbols;
+   font-display block) and a copy of the Design template's own <style> at the TOP of <head>, and the
+   copies' below-the-fold photos load only near the screen. Without this, phones drew the copy in
+   Times, re-laid it out at ~3 s (CLS) and Google took the live page's heading as a new, late LCP.
+   Tested: font-display swap makes the live heading the LCP again; optional keeps headings in a
+   substitute font on slow phones. Keep block. The cookie banner appears once fonts are loaded
+   (google_ads.py, max 3 s), so it does not jump; consent logic unchanged.
 4. `python3 tools/seo_check.py` — must say "passed" before pushing.
 5. Commit and push → Plesk deploys automatically (GitHub webhook). The same check also runs on GitHub on every push.
 
