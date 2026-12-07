@@ -123,8 +123,15 @@ for (const file of pages(root)) {
         "@media(max-width:959px){#dc-pre-d{display:none}}@media(min-width:960px){#dc-pre-m{display:none}}</style>",
       `<div id="dc-pre-m">${snaps.m}</div>`,
       `<div id="dc-pre-d">${snaps.d}</div>`,
-      "<script>(function(){var o=new MutationObserver(function(){var r=document.getElementById('dc-root');" +
-        "if(r&&r.firstElementChild){['dc-pre-m','dc-pre-d'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});o.disconnect();}});" +
+      // Swap copy -> live page. If the fonts are not there yet when React has drawn the live page, the
+      // live page waits invisibly on top (it would otherwise be laid out in the fallback font and then
+      // grow when Prata arrives: heading 3 -> 4 lines, layout shift 0.05). The copy is removed when the
+      // fonts are ready (at most 3 s), in the same frame as the live page becomes visible.
+      "<script>(function(){var done=0;function swap(){if(done)return;done=1;['dc-pre-m','dc-pre-d','dc-hold'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});}" +
+        "var o=new MutationObserver(function(){var r=document.getElementById('dc-root');" +
+        "if(r&&r.firstElementChild){o.disconnect();var f=document.fonts;if(!f||f.status==='loaded'){swap();return;}" +
+        "var h=document.createElement('style');h.id='dc-hold';h.textContent='#dc-root{visibility:hidden!important;position:absolute!important;top:0;left:0;right:0}';document.head.appendChild(h);" +
+        "f.ready.then(function(){requestAnimationFrame(swap);});setTimeout(swap,3000);}});" +
         "o.observe(document.documentElement,{childList:true,subtree:true});" +
         "function show(i){if(i.dataset.srcset)i.srcset=i.dataset.srcset;i.src=i.dataset.src;i.removeAttribute('data-src');}" +
         "var im=[].slice.call(document.querySelectorAll('#dc-pre-m img[data-src],#dc-pre-d img[data-src]'));" +
@@ -152,12 +159,20 @@ for (const file of pages(root)) {
         .replace(/<style>@font-face[\s\S]*?<\/style>/g, (m, i) => (i < out.indexOf("</head>") ? m : ""));
       const a = out.indexOf(FONTS_START), b = out.indexOf(FONTS_END);
       if (a >= 0 && b > a) out = out.slice(0, a) + out.slice(b + FONTS_END.length + 1);
+      // The copies stay invisible until their fonts are loaded (at most 3 s, also without JavaScript via
+      // the CSS animation): the first layout happened in the fallback font and the big heading then grew
+      // from 3 to 4 lines when Prata/Heebo arrived (layout shift 0.05, "web font loaded").
       const fontsBlock = [FONTS_START,
         '<link rel="preload" as="font" type="font/woff2" href="/fonts/prata-latin.woff2" crossorigin>' +
         '<link rel="preload" as="font" type="font/woff2" href="/fonts/heebo-latin.woff2" crossorigin>' +
         // arrows (→) live in Heebo's "symbols" file; found only late, it moved the first screen at ~3 s
         '<link rel="preload" as="font" type="font/woff2" href="/fonts/heebo-symbols.woff2" crossorigin>' +
-        `<style>${FONTS_CSS}</style>`, FONTS_END].join("\n");
+        `<style>${FONTS_CSS}` +
+        "html:not(.dc-fonts) #dc-pre-m,html:not(.dc-fonts) #dc-pre-d{visibility:hidden;animation:dc-fonts-show 0s linear 3s forwards}" +
+        "@keyframes dc-fonts-show{to{visibility:visible}}</style>" +
+        "<script>(function(){var d=document.documentElement,f=document.fonts;function ok(){d.classList.add('dc-fonts');}" +
+        "if(!f||!f.load){ok();return;}Promise.all([f.load('400 1em Prata'),f.load('300 1em Heebo'),f.load('700 1em Heebo'),f.load('400 1em Heebo','\\u2192')]).then(ok,ok);setTimeout(ok,3000);})();</script>",
+        FONTS_END].join("\n");
       out = out.replace(/(<head>\n?(?:<meta charset="[^"]*">\n?)?)/, `$1${fontsBlock}\n`);
     }
     // The page's own CSS (body font Heebo, colours, grids) sits in the Design template AFTER the copy,
