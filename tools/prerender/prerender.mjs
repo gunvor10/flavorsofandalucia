@@ -124,7 +124,13 @@ for (const file of pages(root)) {
       `<div id="dc-pre-m">${snaps.m}</div>`,
       `<div id="dc-pre-d">${snaps.d}</div>`,
       "<script>(function(){var o=new MutationObserver(function(){var r=document.getElementById('dc-root');" +
-        "if(r&&r.firstElementChild){['dc-pre-m','dc-pre-d'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});o.disconnect();}});" +
+        "if(r&&r.firstElementChild){['dc-pre-m','dc-pre-d'].forEach(function(i){var e=document.getElementById(i);if(e)e.remove();});o.disconnect();" +
+        // Direct links (/page/#part): on a computer the browser first finds the hidden phone copy and
+        // stays at the top. Go to the part once the live page is drawn, unless the visitor has scrolled.
+        "var h=location.hash.slice(1),y=window.scrollY;try{h=decodeURIComponent(h)}catch(x){}" +
+        "if(h&&y<5){var u=0;['wheel','touchstart','keydown','mousedown'].forEach(function(v){addEventListener(v,function(){u=1},{passive:true,once:true});});" +
+        "[50,600,1500,2500].forEach(function(ms){setTimeout(function(){var t=document.getElementById(h);" +
+        "if(t&&!u)t.scrollIntoView({behavior:'instant'});},ms);});}}});" +
         "o.observe(document.documentElement,{childList:true,subtree:true});" +
         "function show(i){if(i.dataset.srcset)i.srcset=i.dataset.srcset;i.src=i.dataset.src;i.removeAttribute('data-src');}" +
         "var im=[].slice.call(document.querySelectorAll('#dc-pre-m img[data-src],#dc-pre-d img[data-src]'));" +
